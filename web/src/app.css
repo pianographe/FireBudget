@@ -1,0 +1,1456 @@
+/* FireBudget — monde « LE COCKPIT » (seed 4fc4d267, interface).
+   L'avionique de précision : panneau anthracite, instruments sur NOIR VRAI,
+   lueur des affichages. Conventions aviation AU SERVICE DE L'HONNÊTETÉ :
+   magenta = trajectoire/plan/projection, vert = actif/valide/réel,
+   cyan = donnée/libellé secondaire, ambre = attention (estimation, retard,
+   non converti), rouge = alarme SEULEMENT. Jamais décoratif.
+
+   DEUX NIVEAUX DE SURFACE, UN SEUL INSTRUMENT :
+   - le PANNEAU (fond de page, glareshield) change avec le scheme :
+     anthracite la nuit, gris clair le jour ;
+   - l'INSTRUMENT (écrans) reste NOIR dans les deux schemes — comme dans un
+     vrai cockpit : de jour le panneau s'éclaire, les écrans restent noirs.
+   Conséquence : tous les tokens on-instrument sont calibrés UNE fois.
+
+   Contrastes CALCULÉS (WCAG 2.x, script du 2026-08-06) :
+   - sur instrument #05070a : ink 17,5:1 · ink-2 9,5:1 · ink-3 6,4:1 ·
+     vert 10,3:1 · magenta 7,7:1 · cyan 9,9:1 · ambre 10,0:1 · rouge 6,0:1 ;
+   - sur panneau nuit #101318 : panel-ink 14,5:1 · panel-ink-2 7,4:1 ·
+     vert 9,5:1 · ambre 9,2:1 ;
+   - sur panneau jour #c9cdd3 : panel-ink 9,4:1 · panel-ink-2 5,4:1 ·
+     vert jour 5,4:1 · ambre jour 4,9:1 · rouge jour 4,9:1 · magenta jour
+     4,5:1 · cyan jour 4,8:1.
+   Couleurs de séries : rampe magenta ordinale validée dataviz (--ordinal,
+   monotone, ΔL ≥ 0,06) ; catégories validées (CVD pire paire 8,3 ΔE,
+   vision normale 17,3, marques ≥ 3:1 — libellé texte TOUJOURS présent).
+
+   Typographie : B612 + B612 Mono (la fonte conçue par Airbus pour les
+   écrans de cockpit — @fontsource, latin 400/700, zéro CDN). TOUT chiffre
+   passe en B612 Mono : les chiffres tabulaires sont garantis par
+   construction (monospace). Labels en capitales B612 petites. */
+
+:root {
+  color-scheme: dark;
+
+  /* --- Panneau (change avec le scheme) --- */
+  --panel: #101318;
+  --panel-2: #171b21;
+  --panel-ink: #dfe3e9;
+  --panel-ink-2: #9aa4af;
+  --panel-line: #262c34;
+  /* États lisibles SUR le panneau (nuit : les teintes vives passent). */
+  --panel-grn: #46d17c;
+  --panel-amb: #edaa3f;
+  --panel-red: #f2545f;
+  --panel-accent: #46d17c;
+
+  /* --- Instrument (identique jour et nuit — l'écran reste noir) --- */
+  --instr: #05070a;
+  --instr-2: #0b0f16;
+  --instr-3: #121822;
+  --bezel: #2a323c;
+  --bezel-strong: #3a444f;
+  --hairline: #1a212a;
+  --hairline-strong: #2c3540;
+  --ink: #eceff3;
+  --ink-2: #a9b3bd;
+  --ink-3: #87929e;
+
+  /* --- Conventions avionique (on-instrument) --- */
+  --grn: #46d17c;
+  --mag: #e478dd;
+  --cyn: #4fc3e8;
+  --amb: #edaa3f;
+  --red: #f2545f;
+  --grn-ink: #04140b; /* encre posée sur aplat vert (action principale) */
+
+  /* Montants : le vert « revenus-OK » ; le négatif en corail ADOUCI,
+     volontairement distinct du rouge-alarme des voyants (une dépense
+     n'est pas une alarme). 7,0:1 sur instrument. */
+  --pos: #46d17c;
+  --neg: #f2808d;
+
+  /* Voyants (annonciateurs) : fond sourd + texte teinté + liseré.
+     Texte sur fond calculé : grn 8,6:1 · amb 8,4:1 · red 5,1:1. */
+  --lamp-grn-bg: #0a2416;
+  --lamp-amb-bg: #2b1e08;
+  --lamp-red-bg: #2d0d10;
+  --lamp-off-bg: #0d1118;
+  --lamp-off-ink: #6b7684; /* 4,6:1 sur lamp-off-bg : INOP reste lisible */
+
+  /* --- Séries de graphes --- */
+  --chart-1: #4fc3e8; /* donnée (barres, série par défaut) */
+  --chart-2: #e478dd; /* plan */
+  --chart-3: #46d17c; /* réel */
+  --chart-4: #55606c; /* fantôme période précédente (3,15:1, marque) */
+  /* Rampe magenta ordinale (plans de vol commutables, validée --ordinal). */
+  --plan-1: #f0a9e9;
+  --plan-2: #e478dd;
+  --plan-3: #a958a2;
+  --plan-4: #6f3c6a;
+  /* Réel + moyenne dérivée (même teinte, pas + pointillé). */
+  --actual: #46d17c;
+  --actual-soft: #a4e6c0;
+
+  /* Catégories (identité, jamais un état) — ordre validé : expense,
+     transfer, reimbursement, tax, income. Libellé texte toujours à côté. */
+  --cat-expense: #e08894;
+  --cat-transfer: #7d9bee;
+  --cat-reimbursement: #3fbfa8;
+  --cat-tax: #cf9a4e;
+  --cat-income: #63d68f;
+
+  --fill-subtle: color-mix(in srgb, var(--ink) 7%, transparent);
+  --fill-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+
+  /* Biseau d'instrument : liseré sombre double (bord + creux intérieur). */
+  --bezel-edge: inset 0 0 0 1px #000000, inset 0 1px 0 1px rgba(236, 239, 243, 0.03);
+  --shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.45);
+  --shadow-tip: 0 4px 14px rgba(0, 0, 0, 0.5);
+
+  --font-ui: 'B612', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'B612 Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Grammaire 3 durées : 1 = feedback, 2 = changement d'état,
+     3 = moment focal (UN par écran). */
+  --dur-1: 150ms;
+  --dur-2: 250ms;
+  --dur-3: 500ms;
+
+  /* Coins droits d'avionique : rayons minimes. */
+  --radius: 3px;
+  --radius-card: 5px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+
+    /* Cockpit DE JOUR : le panneau s'éclaire, les écrans restent noirs —
+       seuls les tokens de panneau changent, tout l'on-instrument est
+       identique (calibré une fois, vrai dans les deux schemes). */
+    --panel: #c9cdd3;
+    --panel-2: #d6d9de;
+    --panel-ink: #212730;
+    --panel-ink-2: #454d58;
+    --panel-line: #aab0b8;
+    /* Teintes assombries pour tenir sur panneau clair (≥ 4,5:1 calculé). */
+    --panel-grn: #14563a;
+    --panel-amb: #6f4a0d;
+    --panel-red: #9c222d;
+    --panel-accent: #14563a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--panel-ink);
+  background: var(--panel);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--panel-accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Sur instrument, le lien reprend la teinte donnée (cyan) — mais JAMAIS un
+   .btn : sa couleur d'encre-sur-aplat est calibrée à part (revue Cockpit :
+   « Entrer le plan » était vert-sur-vert illisible). */
+.instr a:not(.btn) {
+  color: var(--cyn);
+}
+
+::selection {
+  background: var(--grn);
+  color: var(--grn-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--panel-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.instr :focus-visible {
+  outline-color: var(--grn);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Placard : la légende gravée d'instrument — capitales B612 petites,
+   espacées. Grammaire CHOISIE (étiquettes de commandes, en-têtes),
+   jamais un eyebrow sur du texte courant. */
+.placard,
+.instr h2,
+.data-table th {
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Tout chiffre parle B612 Mono : tabulaire par construction. */
+.mono,
+.amount,
+.amount-negative,
+.amount-positive {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+/* ============================================================ COQUILLE
+   Glareshield : bandeau supérieur FIN — les 7 destinations, l'occultation,
+   l'heure de dernière sync. Pas de sidebar : l'espace appartient aux
+   instruments. Mobile : barre basse conservée. */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.glareshield {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: stretch;
+  gap: 1rem;
+  height: 46px;
+  padding: 0 1rem;
+  background: var(--panel-2);
+  border-bottom: 2px solid var(--panel-line);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--panel-ink);
+  text-decoration: none;
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+/* Le point d'alimentation : allumé = l'app est sous tension. */
+.brand::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--panel-grn);
+}
+
+.gs-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 0.15rem;
+  overflow-x: auto;
+}
+
+.gs-item {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.7rem;
+  font-size: 0.71875rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--panel-ink-2);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+}
+
+.gs-item:hover {
+  color: var(--panel-ink);
+  text-decoration: none;
+}
+
+.gs-item[aria-current='page'] {
+  color: var(--panel-accent);
+  border-bottom-color: var(--panel-accent);
+}
+
+.gs-right {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Heure de dernière synchronisation — readout mono du glareshield. */
+.gs-sync {
+  font-family: var(--font-mono);
+  font-size: 0.71875rem;
+  color: var(--panel-ink-2);
+  white-space: nowrap;
+}
+
+.gs-sync .late {
+  color: var(--panel-amb);
+}
+
+/* OCCULT : la commande qui éclipse les montants — style annonciateur. */
+.mute-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  background: transparent;
+  color: var(--panel-ink-2);
+  border: 1px solid var(--panel-line);
+  border-radius: 2px;
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+
+/* :not(:disabled) aligne la spécificité sur le hover générique des boutons
+   (vert plein) — sans quoi ce dernier gagnait sur le fond et rendait
+   l'état pressé illisible (bug vu en vérification visuelle). */
+.mute-toggle:hover:not(:disabled) {
+  background: transparent;
+  color: var(--panel-ink);
+  border-color: var(--panel-ink-2);
+}
+
+.mute-toggle[aria-pressed='true']:hover:not(:disabled),
+.mute-toggle[aria-pressed='true'] {
+  background: var(--lamp-amb-bg);
+  color: var(--amb);
+  border-color: color-mix(in srgb, var(--amb) 45%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--amb) 20%, transparent);
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  padding: 1rem 1.25rem 3rem;
+}
+
+/* Barre basse mobile (corridor une main). */
+.tabbar {
+  display: none;
+}
+
+/* ============================================================ TITRES */
+
+h1 {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--panel-ink-2);
+}
+
+.page-sub {
+  margin: -0.5rem 0 0.9rem;
+  font-size: 0.8125rem;
+  color: var(--panel-ink-2);
+}
+
+/* ============================================================ INSTRUMENT
+   La plaque-écran : noir vrai, biseau double, vis de coin en pointe fine
+   (UN détail gravé — quatre points de fixation discrets, jamais du
+   skeuomorphisme lourd). */
+
+.instr {
+  position: relative;
+  background: var(--instr);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-card);
+  box-shadow: var(--bezel-edge);
+  padding: 0.9rem 1.1rem 1rem;
+  color: var(--ink);
+}
+
+/* Vis de coin : quatre pointes fines dans le biseau. */
+.instr::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: radial-gradient(circle 1.5px, var(--bezel-strong) 100%, transparent 0),
+    radial-gradient(circle 1.5px, var(--bezel-strong) 100%, transparent 0),
+    radial-gradient(circle 1.5px, var(--bezel-strong) 100%, transparent 0),
+    radial-gradient(circle 1.5px, var(--bezel-strong) 100%, transparent 0);
+  background-repeat: no-repeat;
+  background-position: 5px 5px, calc(100% - 5px) 5px, 5px calc(100% - 5px),
+    calc(100% - 5px) calc(100% - 5px);
+  background-size: 4px 4px;
+}
+
+.instr h2 {
+  margin: 0 0 0.7rem;
+  color: var(--ink-3);
+}
+
+.instr h3 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.instr + .instr,
+.instr + .fms-grid,
+.fms-grid + .instr {
+  margin-top: 0.9rem;
+}
+
+/* ============================================================ COMMANDES */
+
+button,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-family: var(--font-ui);
+  font-size: 0.78125rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--grn-ink);
+  background: var(--grn);
+  border: 1px solid var(--grn);
+  border-radius: var(--radius);
+  padding: 0.42rem 0.85rem;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out),
+    opacity var(--dur-1) var(--ease-out);
+}
+
+.btn:hover {
+  text-decoration: none;
+}
+
+button:hover:not(:disabled),
+.btn:hover {
+  background: color-mix(in srgb, var(--grn) 88%, #ffffff);
+  border-color: color-mix(in srgb, var(--grn) 88%, #ffffff);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Le vert PLEIN n'appartient qu'à l'action principale. */
+button.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--hairline-strong);
+  font-weight: 400;
+}
+
+button.btn-ghost:hover:not(:disabled) {
+  background: var(--fill-hover);
+  border-color: var(--ink-3);
+}
+
+button.btn-danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: #160507;
+}
+
+button.btn-danger:hover:not(:disabled) {
+  opacity: 0.9;
+  background: var(--red);
+  border-color: var(--red);
+}
+
+button.btn-danger-ghost {
+  background: transparent;
+  color: var(--neg);
+  border-color: var(--hairline-strong);
+  font-weight: 400;
+}
+
+button.btn-danger-ghost:hover:not(:disabled) {
+  background: var(--lamp-red-bg);
+  border-color: var(--red);
+}
+
+.btn-small {
+  font-size: 0.71875rem;
+  padding: 0.26rem 0.55rem;
+}
+
+/* ============================================================ CHAMPS */
+
+select,
+input[type='date'],
+input[type='search'],
+input[type='text'],
+input[type='number'] {
+  font-family: var(--font-ui);
+  font-size: 0.84375rem;
+  color: var(--ink);
+  background-color: var(--instr-2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.65rem;
+  min-height: 2.2rem;
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+
+input[type='number'],
+input[type='date'] {
+  font-family: var(--font-mono);
+}
+
+select:hover,
+input:hover {
+  border-color: var(--ink-3);
+}
+
+select:focus-visible,
+input:focus-visible {
+  outline: none;
+  border-color: var(--grn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--grn) 22%, transparent);
+}
+
+input::placeholder {
+  color: var(--ink-3);
+}
+
+input[type='checkbox'] {
+  accent-color: var(--grn);
+  width: 1rem;
+  height: 1rem;
+}
+
+select option {
+  background: var(--instr-2);
+  color: var(--ink);
+}
+
+.form-row,
+.filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+  margin-top: 0.8rem;
+}
+
+.filters-row select,
+.filters-row input,
+.form-row select,
+.form-row input {
+  max-width: 100%;
+}
+
+/* Cadrage des champs date natifs : le format attendu est nommé à côté. */
+.field-hint {
+  font-size: 0.71875rem;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+/* ============================================================ TABLES FMS
+   Denses, immobiles, chiffres mono. En-tête placard sur filet appuyé. */
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.4rem;
+  font-size: 0.8125rem;
+}
+
+.data-table th {
+  text-align: left;
+  color: var(--ink-3);
+  border-bottom: 1px solid var(--hairline-strong);
+  padding: 0.4rem 0.55rem;
+}
+
+.data-table td {
+  padding: 0.42rem 0.55rem;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: middle;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr {
+  transition: background var(--dur-1) var(--ease-out);
+}
+
+.data-table tbody tr:hover {
+  background: var(--fill-hover);
+}
+
+.data-table th.num,
+.data-table td.num {
+  text-align: right;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.data-table tbody tr.group-row th {
+  padding: 0.85rem 0.55rem 0.3rem;
+  font-size: 0.78125rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.data-table tbody tr.group-row:hover {
+  background: transparent;
+}
+
+.data-table .actions-cell {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.data-table .actions-cell:has(.confirm-text) {
+  white-space: normal;
+  text-align: left;
+  min-width: 260px;
+}
+
+.confirm-text {
+  display: block;
+  font-size: 0.78125rem;
+  color: var(--ink-2);
+  margin-bottom: 0.4rem;
+}
+
+/* ============================================================ MONTANTS */
+
+.amount {
+  color: var(--ink);
+}
+
+.amount-negative {
+  color: var(--neg);
+}
+
+.amount-positive {
+  color: var(--pos);
+}
+
+/* Occultation : « ••• » à largeur STABLE — aucune fuite de grandeur. */
+.masked {
+  display: inline-block;
+  width: 3.2em;
+  text-align: right;
+  color: var(--ink-3);
+  letter-spacing: 0.1em;
+  user-select: none;
+  font-family: var(--font-mono);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  font-size: 0.78125rem;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+}
+
+/* ============================================================ VOYANTS
+   Annonciateur : pastille rectangulaire à coins droits, capitales B612,
+   légèrement lumineuse quand active. Rouge = alarme seulement. */
+
+.lamp {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-width: 5.5rem;
+  min-height: 2.6rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 2px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--lamp-off-bg);
+  color: var(--lamp-off-ink);
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+  transition: box-shadow var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+}
+
+.lamp small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.65625rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.lamp:hover:not(:disabled) {
+  border-color: var(--ink-3);
+  background: var(--lamp-off-bg);
+}
+
+.lamp.lit-grn {
+  background: var(--lamp-grn-bg);
+  color: var(--grn);
+  border-color: color-mix(in srgb, var(--grn) 40%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--grn) 18%, transparent);
+}
+
+.lamp.lit-amb {
+  background: var(--lamp-amb-bg);
+  color: var(--amb);
+  border-color: color-mix(in srgb, var(--amb) 45%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--amb) 22%, transparent);
+}
+
+.lamp.lit-red {
+  background: var(--lamp-red-bg);
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 45%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--red) 25%, transparent);
+}
+
+.lamp.lit-grn:hover:not(:disabled) {
+  background: var(--lamp-grn-bg);
+}
+
+.lamp.lit-amb:hover:not(:disabled) {
+  background: var(--lamp-amb-bg);
+}
+
+.lamp.lit-red:hover:not(:disabled) {
+  background: var(--lamp-red-bg);
+}
+
+/* Cartouche d'état inline (dans les tables) : même vocabulaire, en petit. */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.status-badge.ok {
+  background: var(--lamp-grn-bg);
+  color: var(--grn);
+  border-color: color-mix(in srgb, var(--grn) 35%, transparent);
+}
+
+.status-badge.degraded {
+  background: var(--lamp-amb-bg);
+  color: var(--amb);
+  border-color: color-mix(in srgb, var(--amb) 35%, transparent);
+}
+
+.status-badge.error {
+  background: var(--lamp-red-bg);
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
+}
+
+/* ============================================================ CATÉGORIES */
+
+.category-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  align-items: flex-start;
+}
+
+.category-select {
+  width: 170px;
+  max-width: 100%;
+}
+
+.category-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.71875rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.category-badge::before {
+  content: '';
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px; /* coins droits d'avionique, pas un rond décoratif */
+}
+
+.category-badge.expense::before {
+  background: var(--cat-expense);
+}
+
+.category-badge.income::before {
+  background: var(--cat-income);
+}
+
+.category-badge.transfer::before,
+.category-badge.internal::before {
+  background: var(--cat-transfer);
+}
+
+.category-badge.tax::before {
+  background: var(--cat-tax);
+}
+
+/* Remboursement : carré creux (réduit une dépense — pas un revenu). */
+.category-badge.reimbursement::before {
+  background: transparent;
+  border: 2px solid var(--cat-reimbursement);
+  width: 5px;
+  height: 5px;
+}
+
+/* ============================================================ ONGLETS &
+   SÉLECTEURS — la rangée de touches d'un FMS. */
+
+.tabs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.tab {
+  background: transparent;
+  color: var(--panel-ink-2);
+  border-color: transparent;
+  font-weight: 700;
+  font-size: 0.71875rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.instr .tab {
+  color: var(--ink-2);
+}
+
+.tab:hover:not(:disabled) {
+  color: var(--panel-ink);
+  background: transparent;
+  border-color: var(--panel-line);
+}
+
+.instr .tab:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--hairline-strong);
+}
+
+.tab.active {
+  background: var(--lamp-grn-bg);
+  border-color: color-mix(in srgb, var(--grn) 40%, transparent);
+  color: var(--grn);
+}
+
+.tab-badge {
+  background: var(--lamp-amb-bg);
+  color: var(--amb);
+  border: 1px solid color-mix(in srgb, var(--amb) 35%, transparent);
+  border-radius: 2px;
+  padding: 0.02rem 0.35rem;
+  margin-left: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.65625rem;
+}
+
+.tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.8rem;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius);
+  padding: 0.12rem;
+  background: var(--panel-2);
+}
+
+.instr .segmented {
+  border-color: var(--hairline-strong);
+  background: var(--instr-2);
+}
+
+.segmented-option {
+  background: transparent;
+  border-color: transparent;
+  color: var(--panel-ink-2);
+  padding: 0.28rem 0.65rem;
+  font-size: 0.71875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.instr .segmented-option {
+  color: var(--ink-2);
+}
+
+.segmented-option + .segmented-option {
+  border-left: 1px solid var(--panel-line);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.instr .segmented-option + .segmented-option {
+  border-left-color: var(--hairline);
+}
+
+.segmented-option:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.segmented-option:hover:not(:disabled) {
+  color: var(--panel-ink);
+  background: transparent;
+}
+
+.instr .segmented-option:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.segmented-option.active {
+  background: var(--lamp-grn-bg);
+  color: var(--grn);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grn) 35%, transparent);
+}
+
+.period-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.period-label {
+  min-width: 9rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.78125rem;
+  color: var(--panel-ink);
+}
+
+.instr .period-label {
+  color: var(--ink);
+}
+
+/* ============================================================ DIVERS */
+
+.account-cell {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.entity-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.4rem;
+  padding: 0.04rem 0.4rem;
+  border-radius: 2px;
+  border: 1px solid var(--hairline-strong);
+  font-size: 0.65625rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: var(--fill-subtle);
+  color: var(--ink-2);
+  vertical-align: middle;
+}
+
+.banner {
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius-card);
+  padding: 0.65rem 0.95rem;
+  margin: 0 0 0.8rem;
+  font-size: 0.84375rem;
+  color: var(--panel-ink);
+  background: var(--panel-2);
+}
+
+.banner.ok {
+  background: var(--lamp-grn-bg);
+  border-color: color-mix(in srgb, var(--grn) 35%, transparent);
+  color: var(--grn);
+}
+
+.banner.error {
+  background: var(--lamp-red-bg);
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
+  color: var(--red);
+}
+
+.banner.notice {
+  background: var(--lamp-amb-bg);
+  border-color: color-mix(in srgb, var(--amb) 35%, transparent);
+  color: var(--amb);
+}
+
+.placeholder-note {
+  color: var(--ink-3);
+  font-size: 0.78125rem;
+}
+
+.loading-note {
+  font-size: 0.78125rem;
+  color: var(--panel-ink-2);
+}
+
+.instr .loading-note {
+  color: var(--ink-3);
+}
+
+dl.status-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.1rem;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+dl.status-list dt {
+  color: var(--ink-3);
+}
+
+dl.status-list dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+
+/* ============================================================ CARTOUCHES
+   Le bloc chiffre-clé des pages FMS : placard + valeur mono + note. */
+
+.readout {
+  padding: 0.6rem 0.75rem;
+  background: var(--instr-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+}
+
+.readout-label {
+  display: block;
+  font-size: 0.65625rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.readout-value {
+  display: block;
+  margin-top: 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.readout-note {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.71875rem;
+  color: var(--ink-3);
+}
+
+.readout-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+/* ============================================================ GRILLE FMS
+   Les postes denses travaillent en LARGEUR : chiffres | visualisations |
+   listes. Scroll minimal. */
+
+.fms-grid {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr) 330px;
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.fms-grid > * {
+  min-width: 0;
+}
+
+.fms-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+/* ============================================================ TIROIR
+   Le détail À LA DEMANDE : panneau latéral qui coulisse (préparation du
+   plan de vol, détail d'annonciateur, règle depuis une transaction). */
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 100;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(440px, 94vw);
+  z-index: 101;
+  background: var(--instr);
+  border-left: 1px solid var(--bezel-strong);
+  box-shadow: var(--shadow-overlay);
+  color: var(--ink);
+  padding: 1rem 1.15rem 1.4rem;
+  overflow-y: auto;
+  animation: drawer-in var(--dur-2) var(--ease-out);
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(30px);
+    opacity: 0;
+  }
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.8rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--hairline-strong);
+}
+
+.drawer-head h2 {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.drawer label {
+  display: block;
+  margin-top: 0.75rem;
+  font-size: 0.78125rem;
+  color: var(--ink-2);
+}
+
+.drawer label input[type='text'],
+.drawer label input[type='number'],
+.drawer label input[type='date'],
+.drawer label select {
+  display: block;
+  width: 100%;
+  margin-top: 0.3rem;
+}
+
+.drawer label input[type='checkbox'] {
+  width: auto;
+  margin-right: 0.4rem;
+}
+
+.preview-sample {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.78125rem;
+  color: var(--ink-2);
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+/* Formulaire inline (réglages) : sous-panneau en creux. */
+.rule-form {
+  margin-top: 0.9rem;
+  padding: 0.9rem 1rem 1rem;
+  background: var(--instr-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+}
+
+.rule-form h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.rule-form label {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 0.78125rem;
+  color: var(--ink-2);
+  flex: 1;
+}
+
+.rule-form label input[type='text'],
+.rule-form label input[type='number'],
+.rule-form label input[type='date'],
+.rule-form label select {
+  display: block;
+  width: 100%;
+  margin-top: 0.3rem;
+}
+
+.rule-form label input[type='checkbox'] {
+  width: auto;
+  margin-right: 0.4rem;
+}
+
+details {
+  margin-top: 0.7rem;
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--cyn);
+  font-size: 0.8125rem;
+}
+
+/* ============================================================ ÉTAT VIDE */
+
+.empty {
+  margin-top: 0.9rem;
+  padding: 2.2rem 1.8rem;
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-card);
+  background: var(--instr);
+  box-shadow: var(--bezel-edge);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.empty svg {
+  width: 22px;
+  height: 22px;
+  color: var(--ink-3);
+}
+
+.empty h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.empty p {
+  margin: 0 0 0.4rem;
+  color: var(--ink-2);
+  max-width: 52ch;
+}
+
+/* ============================================================ MOUVEMENT
+   Grammaire 3 durées. Le moment par écran vit dans les pages (self-test du
+   PFD, tracé de route du ND, glissement du tri). Les tables ne bougent
+   JAMAIS. Reduced-motion coupe tout (bloc final). */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ============================================================ MOBILE */
+
+@media (max-width: 880px) {
+  .glareshield {
+    height: 44px;
+    padding: 0 0.75rem;
+  }
+
+  .gs-nav {
+    display: none;
+  }
+
+  main {
+    padding: 0.75rem 0.75rem 5.5rem;
+  }
+
+  .tabbar {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    background: var(--panel-2);
+    border-top: 2px solid var(--panel-line);
+    padding: 0.15rem 0.25rem calc(0.15rem + env(safe-area-inset-bottom));
+  }
+
+  .tabbar-item {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.3rem 0.15rem;
+    font-size: 0.59375rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--panel-ink-2);
+    text-decoration: none;
+  }
+
+  .tabbar-item:hover {
+    text-decoration: none;
+  }
+
+  .tabbar-item svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .tabbar-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tabbar-item[aria-current='page'] {
+    color: var(--panel-accent);
+  }
+
+  .fms-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .data-table .col-md {
+    display: none;
+  }
+
+  .drawer {
+    width: 100vw;
+    border-left: none;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  .btn,
+  .lamp {
+    min-height: 44px;
+  }
+
+  select,
+  input[type='date'],
+  input[type='search'],
+  input[type='text'],
+  input[type='number'] {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

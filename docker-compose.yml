@@ -1,0 +1,116 @@
+# FireBudget — stack locale / dev (hors Traefik).
+# Publie FireBudget sur http://localhost:8080 et Postgres sur localhost:5432, tous
+# deux bornés à 127.0.0.1 (jamais exposés sur le réseau local).
+# name: fire-dev évite toute collision avec le projet de production "fire"
+# (docker-compose.nas.yml) : sans ça, docker compose dériverait le même nom de
+# projet ("fire", nom du dossier) pour les deux stacks, et les volumes nommés
+# (fire_pgdata, fire_backups) se recouperaient entre dev et prod si jamais les
+# deux tournaient sur la même machine.
+name: fire-dev
+
+services:
+  fire:
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    image: firebudget/app:${APP_VERSION:-dev}
+    container_name: fire-local
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:${FIRE_PORT:-8080}:8080"
+      # Port /metrics local (jamais publié en prod — cf. docker-compose.nas.yml) :
+      # utile pour inspecter les séries Prometheus en dev hors Traefik.
+      - "127.0.0.1:${FIRE_METRICS_PORT:-9091}:9091"
+    environment:
+      FIRE_HTTP_ADDR: ":8080"
+      FIRE_STATIC_DIR: "/app/static"
+      FIRE_METRICS_ADDR: ":9091"
+      FIRE_ALLOWED_USER: "user"
+      FIRE_ALLOWED_EMAIL: "user@example.com"
+      # "development" active le repli FIRE_DEV_USER du middleware d'identité
+      # (test local sans Authelia/forward-auth devant ce conteneur).
+      FIRE_ENV: "development"
+      FIRE_DEV_USER: "user"
+      FIRE_DATABASE_DSN_FILE: /run/secrets/fire_database_dsn
+      FIRE_SECRETBOX_KEY_FILE: /run/secrets/fire_secretbox_key
+      FIRE_EB_APP_ID_FILE: /run/secrets/fire_eb_app_id
+      FIRE_EB_PRIVATE_KEY_FILE: /run/secrets/fire_eb_private_key
+      FIRE_EB_REDIRECT_URL: "http://localhost:${FIRE_PORT:-8080}/api/v1/banking/callback"
+      # L’origine doit inclure le port publié pour la vérification CSRF.
+      FIRE_PUBLIC_BASE_URL: "http://localhost:${FIRE_PORT:-8080}"
+      TZ: "${TZ:-Europe/Paris}"
+    secrets:
+      - fire_database_dsn
+      - fire_secretbox_key
+      - fire_eb_app_id
+      - fire_eb_private_key
+    volumes:
+      - fire_backups:/backups
+    healthcheck:
+      test: ["CMD", "/app/server", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      fire-postgres:
+        condition: service_healthy
+
+  mcp:
+    profiles: ["mcp"]
+    image: firebudget/mcp:${APP_VERSION:-dev}
+    build:
+      context: .
+      dockerfile: Dockerfile.mcp
+    stdin_open: true
+    environment:
+      FIRE_MCP_DSN_FILE: /run/secrets/fire_mcp_dsn
+    secrets:
+      - fire_mcp_dsn
+
+  fire-postgres:
+    image: postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    container_name: fire-postgres-local
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fire
+      POSTGRES_USER: fire
+      POSTGRES_PASSWORD_FILE: /run/secrets/fire_postgres_password
+      TZ: "${TZ:-Europe/Paris}"
+    secrets:
+      - fire_postgres_password
+    ports:
+      - "127.0.0.1:${FIRE_DB_PORT:-5432}:5432"
+    volumes:
+      - fire_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fire -d fire"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+secrets:
+  fire_mcp_dsn:
+    file: ./secrets/fire_mcp_dsn
+  fire_postgres_password:
+    file: ./secrets/fire_postgres_password
+  fire_database_dsn:
+    file: ./secrets/fire_database_dsn
+  fire_secretbox_key:
+    file: ./secrets/fire_secretbox_key
+  fire_eb_app_id:
+    file: ./secrets/fire_eb_app_id
+  fire_eb_private_key:
+    file: ./secrets/fire_eb_private_key
+
+volumes:
+  fire_pgdata:
+  fire_backups:

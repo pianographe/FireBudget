@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#c9cdd3" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101318" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="FireBudget suit votre patrimoine personnel et professionnel et estime la date de votre indépendance financière." />
+    <title>FireBudget — tableau de bord financier</title>
+    <!--
+      CONTRAT DE DIRECTION
+
+      THESIS : « Quand serai-je libre ? » — FireBudget est le poste de pilotage du
+      vol vers l'indépendance financière. Le patrimoine est la machine, la
+      date FIRE est la destination : chaque écran est un instrument ou un
+      poste de travail, jamais une page de rapport.
+
+      OWN-WORLD : « LE COCKPIT » — l'avionique de précision. Nuit d'abord :
+      panneau anthracite #101318, instruments sur NOIR VRAI #05070A (de jour
+      le panneau s'éclaire #C9CDD3, les écrans restent noirs — comme dans un
+      vrai cockpit). Conventions aviation au service de l'honnêteté :
+      magenta = trajectoire/plan/projection, vert = actif/valide/réel,
+      cyan = donnée, ambre = attention (estimation, retard, non converti),
+      rouge = alarme SEULEMENT. Typographie B612 + B612 Mono (la fonte
+      conçue par Airbus pour les écrans de cockpit, @fontsource zéro CDN) —
+      tout chiffre en B612 Mono, tabulaire par construction. Matière :
+      biseaux doubles, vis de coin en pointe fine, annonciateurs
+      rectangulaires à coins droits légèrement lumineux quand actifs.
+      INTERDITS : faux reflets vitre, textures photoréalistes, aiguilles
+      kitsch, jargon aviation dans les libellés utilisateur (le monde vit
+      dans la FORME ; « waypoint LIBERTÉ » et « plan de vol » sont les
+      seules licences, sur /fire et la réservation de destination du PFD).
+
+      STORY : on s'installe au poste, l'instrument s'initialise — self-test
+      bref, les échelles se déploient, les annonciateurs s'allument en
+      séquence puis se stabilisent. Le PFD répond d'un regard : la valeur
+      nette au centre, la destination en réservation haute, les banques en
+      voyants. Sur /fire la route se trace vers le waypoint LIBERTÉ. Le tri
+      des transactions est un verdict-run au clavier : une carte au centre,
+      la file en profondeur, les piles qui montent. L'occultation éteint
+      les montants d'un geste, l'instrument reste lisible en relatif.
+
+      FIRST VIEWPORT : le PFD patrimonial PLEIN ÉCRAN — plus aucune pile de
+      cartes. Réservation haute (waypoint + ETA, ou « AUCUN PLAN DE VOL —
+      ENTRER LE PLAN »), valeur nette monumentale + bande d'horizon (série
+      réelle), bandeaux-échelles latéraux (liquidités/épargne à gauche,
+      passifs à droite, même échelle % des actifs), panneau d'annonciateurs
+      BOURSO/CA/N26/REVOLUT/SWAN + REVUE + ÉNERGIE INOP, chaque voyant
+      ouvrant son tiroir de détail à la demande.
+
+      FORM : monde Cockpit, seed 4fc4d267, staging verdict-run, refonte
+      structurelle complète. Structure
+      hybride actée : instruments plein écran (/, /fire) + postes denses
+      maître-détail (/transactions, /budget, /pro, /reglages) + revue en
+      check-list clavier (1-9 catégories, N passer, R règle, U dissocier).
+      Anti-référentiel STRUCTUREL : l'Observatoire et toute pile de cartes.
+      Invariants re-prouvés : dataviz honnête (aire ancrée zéro, hors-échelle
+      marqué, jalons ronds, crosshair clavier aria-live), CountUp aria-sûr,
+      occultation aria-pressed stable, fr-FR intégral, badges d'honnêteté
+      (comptabilité, non converti, désynchronisé), 44 px tactile, contrastes AA
+      CALCULÉS, CSP zéro inline/CDN, reduced-motion coupe tout.
+    -->
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover">
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

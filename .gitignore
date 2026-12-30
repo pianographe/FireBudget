@@ -1,0 +1,31 @@
+# Dépendances & build front
+web/node_modules/
+web/build/
+web/.svelte-kit/
+web/.vite/
+web/dist/
+
+# Binaires Go compilés (ne jamais committer)
+/server
+.actest-server
+*.test
+
+# Go
+/vendor/
+
+# Env & secrets
+.env
+secrets/*
+!secrets/.gitignore
+
+# OS / éditeurs
+.DS_Store
+*.log
+drop/
+
+# Instance NAS : le compose de production vit hors du dépôt (surcouche privée)
+docker-compose.nas.yml
+
+# Outillage local et configuration MCP propres à une machine
+.impeccable/
+.mcp.json

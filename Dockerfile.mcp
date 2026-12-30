@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1
+# Image du serveur MCP lecture seule de FireBudget (cmd/mcp). Lancée à la demande par le
+# wrapper ~/.local/bin/mcp/fire, sur le réseau Docker INTERNE de fire (aucune sortie
+# Internet possible). Build : docker build -f Dockerfile.mcp -t firebudget/mcp:local .
+# N'affecte pas le service fire (image et binaire distincts de Dockerfile.app).
+
+# golang:1.26-alpine épinglé par digest — même digest que Dockerfile.app (Go 1.26.10, VOC 26/10/2026).
+FROM golang:1.26-alpine@sha256:27f2d3b83cfc5803c8078f8e730af0f7c431bf067afaec8f60a36fb763187cba AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY cmd/mcp/ ./cmd/mcp/
+COPY internal/ ./internal/
+COPY apperror/ ./apperror/
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/fire-mcp ./cmd/mcp
+
+# distroless static nonroot — même digest que Dockerfile.app.
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:d093aa3e30dbadd3efe1310db061a14da60299baff8450a17fe0ccc514a16639
+LABEL org.opencontainers.image.title="FireBudget MCP"
+COPY --from=build /out/fire-mcp /fire-mcp
+USER nonroot:nonroot
+ENTRYPOINT ["/fire-mcp"]

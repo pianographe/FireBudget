@@ -1,0 +1,40 @@
+# Contexte de build Docker — réduit la surface envoyée au démon et empêche
+# l'embarquement de secrets, de l'historique git et d'artefacts hôte périmés.
+#
+# NB : le Dockerfile a besoin de web/package.json, web/package-lock.json, des
+# sources web/, de go.mod/go.sum, cmd/, internal/ et apperror/. On NE les
+# exclut PAS. Les fichiers *_test.go restent inclus volontairement (build
+# reproductible, aucun impact sur le binaire final qui n'exécute pas `go test`).
+
+# Secrets & configuration locale (ne JAMAIS envoyer au démon Docker)
+secrets/
+.env
+.env.*
+!.env.example
+
+# Artefacts front hôte (périmés) — régénérés via npm ci + npm run build dans l'image
+web/node_modules/
+web/build/
+web/.svelte-kit/
+web/.vite/
+web/dist/
+
+# Historique & métadonnées git
+.git/
+.gitignore
+.gitattributes
+
+# Notes de travail internes
+tasks/
+
+# Binaires Go compilés laissés à la racine (ne jamais embarquer)
+/server
+.actest-server
+*.test
+
+# Documentation racine (non nécessaire au build)
+/*.md
+
+# OS / éditeurs
+.DS_Store
+*.log

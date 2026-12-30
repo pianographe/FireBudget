@@ -1,0 +1,20 @@
+{
+  "extends": "./.svelte-kit/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "strict": true,
+    "moduleResolution": "bundler"
+  },
+  // *.test.ts (2026-08-06, lib/periods.ts + lib/netWorthMasses.ts) tournent
+  // sous "node --test" (type-stripping natif Node, aucune dépendance ajoutée)
+  // et non sous ce tsconfig bundler/SvelteKit — node:test/node:assert n'y
+  // sont pas déclarés et l'import relatif y exige l'extension .ts, deux
+  // choses incompatibles avec la config svelte-check du reste du projet.
+  "exclude": ["src/lib/**/*.test.ts"]
+}
